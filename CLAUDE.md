@@ -8,7 +8,12 @@
 2. **콘텐츠 연구소 상황**: 아티팩트 https://claude.ai/artifact/KDfpmzwVQJ3xXxDXt7BLv2 의 `tasks` · `bench` 컬렉션을 읽어 알려 준다.
    - 달고미님이 확정할 것(stage 4) · Claude 수정 차례(flag "got" 또는 stage 3) · 마감 지난 것
    - 오늘의 추천 유형 3개(`bench` 가장 최근 문서의 `recs`)
+   - 릴스 업로드 일정(`library/uploads`, 발리 기획 양식 07탭)에서 오늘·내일 올릴 것
 3. **오늘 할 일 3개**를 제안하고 무엇부터 할지 묻는다.
+
+## 연구소 "만들기"(자동화팀) 흐름
+
+연구소 첫 화면에서 ① 릴스/롱폼 → ② 유형 카드 → ③ 시트 기획(`library/shorts`·`library/longs`) 고르기 또는 제목 입력 → "자동화팀에 맡기기". 그러면 숏폼팀(B34~) 또는 롱폼팀(L09~, 시트 L01~L08은 그 번호 그대로)에 할 일이 생기고 Claude에게 맡길 말이 복사된다. 그 말을 받으면 `tasks/<id>`의 `planId`·`plan`·`rtype`/`ltype`을 읽고 MD 마스터프롬프트 v2 + dalgomi-os 편집규칙으로 진행한다.
 
 예전 말 "달고미 전용 os 시작하자", "달고미 OS 기존작업호출"도 같은 뜻이다.
 
