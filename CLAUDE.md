@@ -20,7 +20,10 @@
 ## 자주 쓰는 곳
 
 - 달고미 OS(브랜드 운영 원칙): https://claude.ai/artifact/QKoemSZ21wveH8TYfFCUNM
-- 콘텐츠 연구소(숏폼·롱폼·썸네일·블로그팀, 벤치마킹, 데이터): https://claude.ai/artifact/KDfpmzwVQJ3xXxDXt7BLv2
+- 크리에이터 마케팅 연구소(구 콘텐츠 연구소): https://claude.ai/artifact/KDfpmzwVQJ3xXxDXt7BLv2
+  - 프로젝트: 달고미 · 달나 · 핀스팟 · 강사(슈퍼곰스) · 달맵(보류). `tasks.brand`가 프로젝트, 없으면 계정으로 정함
+  - 팀: 숏폼(B) · 롱폼(L) · 썸네일(T) · 블로그(G, 달나는 N11-/N12-, 핀스팟 랜딩은 FL) · 지난 기획은 `archived:true`로 보관함
+  - 줄마다 편집 지시 버튼·편집 담당·구글 링크(link/doc/sheet/final)·편집 지시서 복사
 - 숏폼 규칙: Drive `달고미_숏폼_기획편집_마스터프롬프트_v2.md` + 노트북 `dalgomi-os/편집규칙.md`
 - 숏폼 번호: 발리 쇼츠가 B01~B33을 쓰므로 새 숏폼은 B34부터.
 
