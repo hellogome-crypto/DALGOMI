@@ -11,6 +11,17 @@
    - 릴스 업로드 일정(`library/uploads`, 발리 기획 양식 07탭)에서 오늘·내일 올릴 것
 3. **오늘 할 일 3개**를 제안하고 무엇부터 할지 묻는다.
 
+## "코드 시작" — 노트북(내 컴퓨터) 작업실 연결
+
+캡컷 초안 넣기처럼 노트북에서만 되는 일을 할 때 쓰는 말이다. 순서:
+
+1. `list_computer_folders`로 `dalgomi_os`(또는 `dalgomi-os`) 폴더를 찾는다.
+2. 보이면(online) 바로 `request_computer_folder`로 연결을 요청한다. 노트북에 허용 창이 뜬다고 한 줄 알린다.
+3. 연결되면 그 폴더 `CLAUDE.md`·`처음세팅.md` 순서를 따른다. 캡컷 초안을 쓸 때는 캡컷이 꺼져 있는지 먼저 확인하고, 캡컷 목록(`root_meta_info.json`)은 `작업/_백업/`에 백업한 뒤 고친다.
+4. 이어서 할 일은 연구소 `library/handoff` 메모를 읽고 진행한다.
+5. 안 보이면: "노트북 바탕화면의 `달고미OS_원격연결.bat`를 더블클릭하고 창을 켜 둔 채로 '코드 시작'을 다시 보내 주세요" 한 줄만 안내한다. (노트북에서 직접 하려면 `달고미OS_시작.bat`)
+   - 두 파일은 `dalgomi_os` 폴더를 찾아 이동한 뒤 각각 `claude remote-control` / `claude "시작"`을 실행한다. 폴더 후보: `문서\dalgomi_os`, `OneDrive\Documents\dalgomi_os`, `OneDrive\문서\dalgomi_os`.
+
 ## 연구소 "만들기"(자동화팀) 흐름
 
 연구소 첫 화면에서 ① 릴스/롱폼 → ② 유형 카드 → ③ 시트 기획(`library/shorts`·`library/longs`) 고르기 또는 제목 입력 → "자동화팀에 맡기기". 그러면 숏폼팀(B34~) 또는 롱폼팀(L09~, 시트 L01~L08은 그 번호 그대로)에 할 일이 생기고 Claude에게 맡길 말이 복사된다. 그 말을 받으면 `tasks/<id>`의 `planId`·`plan`·`rtype`/`ltype`을 읽고 MD 마스터프롬프트 v2 + dalgomi-os 편집규칙으로 진행한다.
