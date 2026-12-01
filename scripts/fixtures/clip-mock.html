@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>클립 크리에이터 (테스트용 모의 화면)</title></head>
+<body>
+  <!-- Offline mock of the Naver Clip upload form, modeled on the real screen (설명/커버/카테고리). -->
+  <main id="dashboard">
+    <h1>대시보드</h1>
+    <button id="uploadEntry" type="button">업로드</button>
+  </main>
+  <section id="form" hidden>
+    <input id="file" type="file" accept="video/mp4,video/*" />
+    <h2>설명 *</h2>
+    <textarea id="desc" placeholder="경험을 기록해보세요." maxlength="3000"></textarea>
+    <h2>커버 선택 *</h2>
+    <div id="covers"><button type="button" class="cover selected" data-i="0">첫 화면</button><button type="button" class="cover" data-i="1">2</button></div>
+    <h2>카테고리 *</h2>
+    <div id="chips">
+      <button type="button">여행 &gt; 해외여행</button>
+      <button type="button">아웃도어, 운동 &gt; 아웃도어, 운동</button>
+      <button type="button">아웃도어, 운동 &gt; 수상운동, 레저</button>
+    </div>
+    <h2>장소</h2>
+    <input id="place" placeholder="장소를 검색하세요" />
+    <ul id="placeResults" role="listbox"></ul>
+    <button id="reserve" type="button">예약</button>
+    <input id="reserveAt" type="datetime-local" hidden />
+    <label><input id="ad" type="checkbox" /> 유료 광고 포함</label>
+    <button id="draft" type="button" disabled>임시저장</button>
+    <button id="publish" type="button">등록</button>
+    <p id="toast" hidden>임시저장되었습니다.</p>
+  </section>
+  <script>
+    const state = { category: "", place: "", reserveAt: "", ad: false, published: false };
+    document.getElementById("uploadEntry").onclick = () => { document.getElementById("form").hidden = false; };
+    document.getElementById("file").onchange = (e) => {
+      state.file = e.target.files[0]?.name || "";
+      setTimeout(() => { document.getElementById("draft").disabled = false; }, 1500); // encoding delay
+    };
+    document.querySelectorAll("#chips button").forEach((b) => b.onclick = () => { state.category = b.textContent.trim(); });
+    document.getElementById("place").oninput = (e) => {
+      const ul = document.getElementById("placeResults");
+      ul.innerHTML = e.target.value ? `<li role="option">${e.target.value}</li><li role="option">${e.target.value} 2호점</li>` : "";
+      ul.querySelectorAll("li").forEach((li) => li.onclick = () => { state.place = li.textContent; ul.innerHTML = ""; });
+    };
+    document.getElementById("reserve").onclick = () => { document.getElementById("reserveAt").hidden = false; };
+    document.getElementById("reserveAt").onchange = (e) => { state.reserveAt = e.target.value; };
+    document.getElementById("reserveAt").oninput = (e) => { state.reserveAt = e.target.value; };
+    document.getElementById("ad").onchange = (e) => { state.ad = e.target.checked; };
+    document.getElementById("publish").onclick = () => { state.published = true; };
+    document.getElementById("draft").onclick = () => {
+      state.description = document.getElementById("desc").value;
+      state.cover = document.querySelector(".cover.selected").dataset.i;
+      document.getElementById("toast").hidden = false;
+      window.__report && window.__report(state);
+    };
+  </script>
+</body>
+</html>

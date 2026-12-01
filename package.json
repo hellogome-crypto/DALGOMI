@@ -10,7 +10,9 @@
     "run:saved": "node scripts/run-saved-job.js",
     "publish:latest": "node scripts/publish-latest-job.js",
     "check": "node scripts/check.js",
-    "dist": "electron-builder --win portable && node scripts/prepare-dist-runtime.js"
+    "dist": "electron-builder --win portable && node scripts/prepare-dist-runtime.js",
+    "clip:draft": "node scripts/run-clip-draft.js",
+    "check:clip": "node scripts/check-clip.js"
   },
   "build": {
     "appId": "com.local.blogauto.naver",

@@ -68,6 +68,7 @@
           <span id="tokenBadge" class="badge token">누적 0 tokens</span>
           <span id="codexWeeklyLimitBadge" class="badge limit unknown">주간 잔량 -</span>
           <span id="runState" class="badge info">대기</span>
+          <button id="openClipStudioButton" class="clip-entry" type="button">🎬 클립 <span id="clipBadge">-</span></button>
           <button id="openRuntimeButton" class="ghost" type="button">폴더 열기</button>
         </div>
       </header>
@@ -363,6 +364,58 @@
         </div>
         <div class="history-modal-body">
           <div id="historyBody"></div>
+        </div>
+      </section>
+    </div>
+    <div id="clipModal" class="modal-backdrop" hidden>
+      <section class="history-modal clip-modal" role="dialog" aria-modal="true" aria-labelledby="clipModalTitle">
+        <div class="modal-head">
+          <div>
+            <h2 id="clipModalTitle">🎬 네이버 클립 스튜디오</h2>
+            <p class="hint" id="clipNextRun">드라이브 영상을 날짜별로 배정하고 밤마다 임시저장합니다. 최종 발행은 직접 눌러 주세요.</p>
+          </div>
+          <div class="history-actions">
+            <button id="clipRunDueButton" type="button" class="small">오늘 분량 지금 임시저장</button>
+            <button id="clipOpenDashboardButton" type="button" class="small publish-go">🔗 클립 스튜디오 열기</button>
+            <button id="closeClipModalButton" class="ghost small" type="button">닫기</button>
+          </div>
+        </div>
+        <div class="history-modal-body clip-body">
+          <div class="clip-settings">
+            <label class="clip-wide">드라이브 동기화 폴더 (PC의 Google Drive 폴더)
+              <span class="clip-inline">
+                <input id="clipFolderPath" type="text" placeholder="예: G:\내 드라이브\달고미 클립" />
+                <button id="clipChooseFolderButton" class="ghost small" type="button">선택</button>
+              </span>
+            </label>
+            <label class="clip-wide">구글 드라이브 폴더 링크
+              <span class="clip-inline">
+                <input id="clipDriveFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." />
+                <button id="clipOpenDriveButton" class="ghost small" type="button">열기</button>
+              </span>
+            </label>
+            <label>시작일 <input id="clipStartDate" type="date" /></label>
+            <label>하루 개수 <input id="clipDailyCount" type="number" min="1" max="10" /></label>
+            <label>임시저장 시각 <input id="clipScheduleTime" type="time" /></label>
+            <label>공개 예약 시각 (한국 시간) <input id="clipPublishTimes" type="text" placeholder="12:00,21:00" /></label>
+            <label>기본 장소 태그 <input id="clipDefaultLocation" type="text" /></label>
+            <label class="clip-check"><input id="clipScheduleEnabled" type="checkbox" /> 매일 자동 임시저장</label>
+            <label class="clip-wide">AI 공통 지시 (모든 캡션에 적용)
+              <textarea id="clipGlobalInstruction" rows="2" placeholder="예: 첫 줄은 반말 섞인 현실 드립으로, 발리 첫 여행자 타깃"></textarea>
+            </label>
+            <div class="clip-wide clip-settings-actions">
+              <span id="clipSummary" class="hint"></span>
+              <button id="clipResetButton" class="ghost small danger-button" type="button">클립 대기열 초기화</button>
+            </div>
+          </div>
+          <div class="clip-banner">
+            숏폼 완성 영상 → <b>네이버 클립 초안</b>: 영상·설명(해시태그)·카테고리·장소 태그·<b>공개 예약</b>까지 넣고 클립에 <b>임시저장</b>해요.
+            마지막 <b>「등록」은 달고미님이</b>: 🔗 <b>클립에서 열기</b>로 바로 가서 등록한 뒤 ✅ <b>등록 완료</b>를 눌러 주세요.<br />
+            📅 예약 시간은 <b>한국 시간</b>이에요 (발리에서 클립 화면을 열면 1시간 빠르게 보여요 — 예: 한국 21:00 = 발리 20:00).
+          </div>
+          <div id="clipFolderError" class="clip-error" hidden></div>
+          <div id="clipQueue" class="clip-queue"></div>
+          <div id="clipLog" class="clip-log" aria-live="polite"></div>
         </div>
       </section>
     </div>

@@ -1275,3 +1275,274 @@ tr:last-child td {
     gap: 2px;
   }
 }
+
+/* Naver Clip studio */
+button.clip-entry {
+  border-color: #7dd3c8;
+  background: #e8f8f5;
+  color: #0f5e57;
+  font-weight: 700;
+}
+
+button.publish-go:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary-dark);
+  color: #ffffff;
+}
+
+.clip-modal {
+  width: min(1180px, calc(100vw - 36px));
+  height: min(860px, calc(100vh - 36px));
+}
+
+.clip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.clip-settings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.clip-settings label,
+.clip-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.clip-settings .clip-wide {
+  grid-column: span 2;
+}
+
+.clip-settings .clip-check {
+  flex-direction: row;
+  align-items: center;
+  align-self: end;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.clip-inline {
+  display: flex;
+  gap: 6px;
+}
+
+.clip-inline input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.clip-settings-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  align-self: end;
+}
+
+.clip-error {
+  padding: 8px 10px;
+  border: 1px solid #f3d19c;
+  border-radius: 6px;
+  background: #fff8eb;
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.clip-error[hidden] {
+  display: none;
+}
+
+.clip-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.clip-day h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.clip-day.today h3 {
+  color: var(--primary-dark);
+}
+
+.clip-day {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 8px;
+}
+
+.clip-day h3 {
+  grid-column: 1 / -1;
+}
+
+.clip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-left: 4px solid #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.clip-card.status-drafted { border-left-color: var(--success); }
+.clip-card.status-failed { border-left-color: var(--danger); }
+.clip-card.status-drafting { border-left-color: var(--info); }
+.clip-card.status-captioned { border-left-color: #14b8a6; }
+.clip-card.status-skipped { opacity: 0.6; }
+
+.clip-card-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.clip-card-head small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+
+.clip-status {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-drafted .clip-status { color: var(--success); }
+.status-failed .clip-status { color: var(--danger); }
+
+.clip-card textarea,
+.clip-card input[type="text"] {
+  width: 100%;
+  font-size: 13px;
+}
+
+.clip-card em {
+  font-style: normal;
+  color: var(--info);
+}
+
+.clip-error-line {
+  margin: 0;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.clip-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.clip-card-actions input[type="date"] {
+  min-height: 30px;
+  font-size: 12px;
+}
+
+.clip-log {
+  max-height: 140px;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #10231b;
+  color: #d1fae5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.clip-log:empty::before {
+  content: "클립 작업 로그가 여기에 표시됩니다.";
+  color: #6b8f80;
+}
+
+.clip-log-line.error { color: #fca5a5; }
+.clip-log-line.warn { color: #fcd34d; }
+.clip-log-line.success { color: #86efac; }
+
+@media (max-width: 860px) {
+  .clip-settings {
+    grid-template-columns: 1fr 1fr;
+  }
+  .clip-day {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Clip card mirrors the editor: cover on the left, fields on the right. */
+.clip-day { grid-template-columns: 1fr; }
+.clip-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.clip-thumb {
+  width: 112px;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 8px;
+  background: linear-gradient(160deg, #cdeee9, #f6ead7);
+  border: 1px solid var(--border);
+}
+.clip-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.clip-fields {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.3fr) minmax(160px, 1fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) auto;
+  gap: 6px;
+  align-items: end;
+}
+.clip-field-inline { font-weight: 700; color: var(--text) !important; }
+.clip-check input[type="checkbox"],
+.clip-settings .clip-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  flex: 0 0 auto;
+}
+.clip-desc-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.clip-desc-head em { font-style: normal; color: var(--info); margin-left: 4px; }
+.clip-card textarea[data-field="description"] { line-height: 1.55; }
+.clip-warn-line { margin: 0; font-size: 12px; color: var(--warning); }
+.clip-card-actions button { min-height: 34px; }
+button.clip-primary:not(:disabled) { background: #ec6fb0; border-color: #d2559a; color: #fff; font-weight: 700; }
+button.clip-outline:not(:disabled) { border-color: #ec6fb0; color: #c03d86; font-weight: 700; }
+.clip-stamp { margin-left: auto; font-size: 12px; color: var(--muted); }
+@media (max-width: 1080px) {
+  .clip-fields { grid-template-columns: 1fr 1fr; }
+}

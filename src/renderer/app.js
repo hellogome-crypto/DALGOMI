@@ -2025,3 +2025,269 @@ async function boot() {
 boot().catch((error) => {
   addLog({ level: "error", message: error.message, at: new Date().toISOString() });
 });
+
+// ---------------------------------------------------------------------------
+// 네이버 클립 스튜디오: 드라이브 폴더 영상 → 날짜 배정 → 밤 임시저장 → 직접 발행
+// ---------------------------------------------------------------------------
+const CLIP_STATUS_LABELS = {
+  pending: "대기",
+  captioned: "캡션 준비",
+  drafting: "임시저장 중",
+  drafted: "클립 임시저장",
+  published: "등록 완료",
+  failed: "실패",
+  skipped: "제외"
+};
+const clipState = { data: null, open: false, settingsTimer: null };
+
+function clipApi() {
+  return window.blogAuto && window.blogAuto.clip;
+}
+
+function formatClipDate(dateKey) {
+  if (!dateKey) return "일정 없음";
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const weekday = ["일", "월", "화", "수", "목", "금", "토"][new Date(year, month - 1, day).getDay()];
+  return `${month}월 ${day}일 (${weekday})`;
+}
+
+function addClipLog(payload) {
+  const box = $("#clipLog");
+  if (!box) return;
+  const line = document.createElement("div");
+  line.className = `clip-log-line ${payload.level || "info"}`;
+  const time = new Date(payload.at || Date.now()).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  line.textContent = `${time} ${payload.message}`;
+  box.prepend(line);
+  while (box.children.length > 60) box.lastChild.remove();
+}
+
+function renderClipBadge(data) {
+  const badge = $("#clipBadge");
+  if (!badge || !data) return;
+  const active = data.queue.filter((item) => item.status !== "skipped");
+  const done = active.filter((item) => ["drafted", "published"].includes(item.status)).length;
+  badge.textContent = data.running ? "진행 중" : `${done}/${active.length}`;
+}
+
+function fillClipSettings(config) {
+  const setValue = (selector, value) => {
+    const element = $(selector);
+    if (element && document.activeElement !== element) element.value = value ?? "";
+  };
+  setValue("#clipFolderPath", config.folderPath);
+  setValue("#clipDriveFolderUrl", config.driveUrl);
+  setValue("#clipStartDate", config.startDate || "2026-12-02");
+  setValue("#clipDailyCount", config.dailyCount || 2);
+  setValue("#clipScheduleTime", config.scheduleTime || "22:00");
+  setValue("#clipGlobalInstruction", config.globalInstruction);
+  setValue("#clipPublishTimes", config.publishTimes || "12:00,21:00");
+  setValue("#clipDefaultLocation", config.defaultLocation ?? "프리다이빙 달고미");
+  const enabled = $("#clipScheduleEnabled");
+  if (enabled) enabled.checked = config.scheduleEnabled === true;
+}
+
+function clipCardHtml(item) {
+  const status = CLIP_STATUS_LABELS[item.status] || item.status;
+  const sourceLabel = { ai: "AI 작성", seed: "달고미 톤 초안", fallback: "기본 문구" }[item.captionSource] || "";
+  const description = [item.caption, (item.hashtags || []).join(" ")].filter(Boolean).join("\n\n");
+  const drafted = item.status === "drafted";
+  const published = item.status === "published";
+  const skipped = item.status === "skipped";
+  const stamp = published && item.publishedAt
+    ? `등록 완료 ${new Date(item.publishedAt).toLocaleString("ko-KR")}`
+    : item.draftedAt ? `클립 임시저장 ${new Date(item.draftedAt).toLocaleString("ko-KR")}` : "아직 임시저장 전";
+  return `
+    <article class="clip-card status-${escapeHtml(item.status)}" data-file="${escapeHtml(item.fileName)}">
+      <video class="clip-thumb" src="${escapeHtml(item.fileUrl || "")}#t=0.001" muted preload="metadata" playsinline title="커버: 영상 첫 화면"></video>
+      <div class="clip-main">
+        <div class="clip-card-head">
+          <div>
+            <strong>🎬 ${escapeHtml(item.fileName.replace(/\.[^.]+$/, ""))}</strong>
+            <small>${escapeHtml(item.filePath || item.fileName)} · ${(item.size / 1024 / 1024).toFixed(1)}MB</small>
+          </div>
+          <span class="clip-status">${escapeHtml(status)}</span>
+        </div>
+        <div class="clip-fields">
+          <label class="clip-field-inline">📅 공개 예약
+            <input data-field="publishAt" type="datetime-local" value="${escapeHtml(item.publishAt || "")}" ${skipped ? "disabled" : ""} />
+          </label>
+          <label class="clip-field-inline">📍 장소
+            <input data-field="location" type="text" value="${escapeHtml(item.location || "")}" placeholder="장소 태그" />
+          </label>
+          <input data-field="category" type="text" value="${escapeHtml(item.category || "")}" placeholder="카테고리" aria-label="카테고리" />
+          <input data-field="subCategory" type="text" value="${escapeHtml(item.subCategory || "")}" placeholder="세부 카테고리" aria-label="세부 카테고리" />
+          <label class="clip-check"><input data-field="sponsored" type="checkbox" ${item.sponsored ? "checked" : ""} /> 광고·협찬</label>
+        </div>
+        ${item.error ? `<p class="clip-error-line">${escapeHtml(item.error)}</p>` : ""}
+        ${item.manualChecks?.length && !published ? `<p class="clip-warn-line">등록 전 직접 확인: ${escapeHtml(item.manualChecks.join(", "))}</p>` : ""}
+        <div class="clip-desc-head"><span>설명 · 해시태그${sourceLabel ? ` <em>${escapeHtml(sourceLabel)}</em>` : ""}</span><span class="clip-count">${description.length.toLocaleString()}/3,000</span></div>
+        <textarea data-field="description" rows="7" maxlength="3000" placeholder="비워두면 임시저장 때 AI가 달고미 톤으로 설명과 해시태그를 작성합니다.">${escapeHtml(description)}</textarea>
+        <input data-field="instruction" type="text" value="${escapeHtml(item.instruction)}" placeholder="✍️ 이 영상 AI 지시 (예: 첫 줄은 현실 드립, 댓글 유도로 마무리)" />
+        <div class="clip-card-actions">
+          <button type="button" class="ghost" data-action="save">💾 저장</button>
+          <button type="button" class="ghost" data-action="caption" ${published ? "disabled" : ""}>✨ AI 설명</button>
+          <button type="button" class="clip-primary" data-action="draft" ${drafted || published || skipped ? "disabled" : ""}>🎬 클립에 임시저장</button>
+          <button type="button" class="clip-outline" data-action="publish" ${drafted || published ? "" : "disabled"} title="${drafted ? "클립 스튜디오로 이동해 직접 등록" : "임시저장 후 활성화됩니다"}">🔗 클립에서 열기 · 등록</button>
+          <button type="button" class="ghost" data-action="done" ${drafted ? "" : "disabled"}>✅ 등록 완료</button>
+          <button type="button" class="ghost" data-action="${skipped ? "restore" : "skip"}" title="${skipped ? "다시 일정에 넣기" : "일정에서 제외"}">${skipped ? "↩️ 복구" : "🗑"}</button>
+          ${drafted || published ? `<button type="button" class="ghost" data-action="redo" title="다시 대기 상태로">↺</button>` : ""}
+          <span class="clip-stamp">${escapeHtml(stamp)}</span>
+        </div>
+      </div>
+    </article>`;
+}
+
+function renderClipState(data) {
+  if (!data) return;
+  clipState.data = data;
+  renderClipBadge(data);
+  if (!$("#clipQueue")) return;
+  fillClipSettings(data.config);
+  const errorBox = $("#clipFolderError");
+  errorBox.hidden = !data.folderError && Boolean(data.config.folderPath);
+  errorBox.textContent = data.folderError || (data.config.folderPath ? "" : "PC에서 Google Drive 동기화 폴더를 선택하면 영상이 자동으로 대기열에 들어옵니다.");
+
+  const active = data.queue.filter((item) => item.status !== "skipped");
+  const count = (status) => active.filter((item) => item.status === status).length;
+  $("#clipSummary").textContent = `전체 ${active.length} · 등록 완료 ${count("published")} · 임시저장 ${count("drafted")} · 대기 ${count("pending") + count("captioned")} · 실패 ${count("failed")}`;
+  const runText = data.running ? "지금 임시저장 진행 중…" : data.config.scheduleEnabled
+    ? `매일 ${data.config.scheduleTime || "22:00"}에 다음 날 공개 예약분 자동 임시저장 (앱이 켜져 있어야 합니다)${data.lastRunDate ? ` · 마지막 실행 ${data.lastRunDate}` : ""}`
+    : "자동 임시저장 꺼짐";
+  $("#clipNextRun").textContent = `${runText} · 최종 「등록」은 🔗 클립에서 열기로 가서 직접 눌러 주세요.`;
+  $("#clipRunDueButton").disabled = Boolean(data.running);
+
+  const groups = new Map();
+  for (const item of data.queue) {
+    const key = item.status === "skipped" ? "skipped" : item.plannedDate || "none";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  const keys = [...groups.keys()].sort((a, b) => (a === "skipped") - (b === "skipped") || a.localeCompare(b));
+  $("#clipQueue").innerHTML = keys.length ? keys.map((key) => `
+    <section class="clip-day ${key === data.today ? "today" : ""}">
+      <h3>${key === "skipped" ? "제외된 영상" : escapeHtml(formatClipDate(key))}${key === data.today ? " · 오늘" : ""}</h3>
+      ${groups.get(key).map(clipCardHtml).join("")}
+    </section>`).join("") : `<div class="empty">폴더에 영상이 없습니다.</div>`;
+}
+
+function splitDescription(text) {
+  const paragraphs = String(text || "").replace(/\r\n/g, "\n").trim().split(/\n\s*\n/);
+  const tokens = (paragraphs[paragraphs.length - 1] || "").trim().split(/\s+/).filter(Boolean);
+  if (tokens.length && tokens.every((token) => token.startsWith("#"))) {
+    return { caption: paragraphs.slice(0, -1).join("\n\n").trim(), hashtags: tokens };
+  }
+  return { caption: String(text || "").trim(), hashtags: [] };
+}
+
+function readClipCard(card) {
+  const value = (field) => card.querySelector(`[data-field='${field}']`)?.value ?? "";
+  const [plannedDate = "", publishTime = ""] = value("publishAt").split("T");
+  return {
+    ...splitDescription(value("description")),
+    instruction: value("instruction"),
+    location: value("location"),
+    category: value("category"),
+    subCategory: value("subCategory"),
+    sponsored: Boolean(card.querySelector("[data-field='sponsored']")?.checked),
+    ...(plannedDate ? { plannedDate, publishTime: publishTime.slice(0, 5) } : {})
+  };
+}
+
+async function refreshClipState() {
+  const api = clipApi();
+  if (!api) return;
+  renderClipState(await api.getState());
+}
+
+function scheduleClipSettingsSave() {
+  clearTimeout(clipState.settingsTimer);
+  clipState.settingsTimer = setTimeout(async () => {
+    const patch = {
+      clipFolderPath: $("#clipFolderPath").value.trim(),
+      clipDriveFolderUrl: $("#clipDriveFolderUrl").value.trim(),
+      clipStartDate: $("#clipStartDate").value,
+      clipDailyCount: Number($("#clipDailyCount").value) || 2,
+      clipScheduleTime: $("#clipScheduleTime").value || "22:00",
+      clipScheduleEnabled: $("#clipScheduleEnabled").checked,
+      clipGlobalInstruction: $("#clipGlobalInstruction").value,
+      clipPublishTimes: $("#clipPublishTimes").value,
+      clipDefaultLocation: $("#clipDefaultLocation").value
+    };
+    renderClipState({ ...(await clipApi().saveSettings(patch)), running: clipState.data?.running });
+  }, 500);
+}
+
+async function clipAction(promise, doneMessage) {
+  try {
+    await promise;
+    if (doneMessage) addClipLog({ level: "success", message: doneMessage });
+  } catch (error) {
+    addClipLog({ level: "error", message: error.message });
+  }
+}
+
+function setupClipStudio() {
+  const api = clipApi();
+  const entry = $("#openClipStudioButton");
+  if (!api || !entry) return;
+  const modal = $("#clipModal");
+  entry.addEventListener("click", async () => {
+    modal.hidden = false;
+    clipState.open = true;
+    await refreshClipState();
+  });
+  $("#closeClipModalButton").addEventListener("click", () => {
+    modal.hidden = true;
+    clipState.open = false;
+  });
+  ["#clipFolderPath", "#clipDriveFolderUrl", "#clipStartDate", "#clipDailyCount", "#clipScheduleTime", "#clipScheduleEnabled", "#clipGlobalInstruction", "#clipPublishTimes", "#clipDefaultLocation"]
+    .forEach((selector) => {
+      $(selector).addEventListener("input", scheduleClipSettingsSave);
+      $(selector).addEventListener("change", scheduleClipSettingsSave);
+    });
+  $("#clipChooseFolderButton").addEventListener("click", () => clipAction(api.chooseFolder()));
+  $("#clipOpenDriveButton").addEventListener("click", () => {
+    const url = $("#clipDriveFolderUrl").value.trim();
+    if (url) clipAction(api.openUrl(url));
+  });
+  const openDashboard = () => clipAction(api.openUrl(clipState.data?.config?.uploadUrl || "https://clipcreators.naver.com/web/dashboard"));
+  $("#clipOpenDashboardButton").addEventListener("click", openDashboard);
+  $("#clipRunDueButton").addEventListener("click", () => clipAction(api.runNow(null)));
+  $("#clipResetButton").addEventListener("click", () => {
+    if (!window.confirm("클립 대기열의 캡션·해시태그·진행 상태를 모두 지우고 드라이브 폴더 영상으로 새로 배정할까요?")) return;
+    clipAction(api.resetQueue());
+  });
+  $("#clipQueue").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+    const card = event.target.closest(".clip-card");
+    if (!button || !card) return;
+    const fileName = card.dataset.file;
+    const action = button.dataset.action;
+    if (action === "save") clipAction(api.updateItem(fileName, readClipCard(card)), `저장했습니다: ${fileName}`);
+    if (action === "caption") {
+      button.disabled = true;
+      clipAction(api.updateItem(fileName, { instruction: readClipCard(card).instruction }).then(() => api.generateCaption(fileName)));
+    }
+    if (action === "video") clipAction(api.openVideo(fileName));
+    if (action === "draft") clipAction(api.updateItem(fileName, readClipCard(card)).then(() => api.runNow([fileName])));
+    if (action === "skip") clipAction(api.updateItem(fileName, { status: "skipped" }));
+    if (action === "restore" || action === "redo") clipAction(api.updateItem(fileName, { status: "pending" }));
+    if (action === "publish") {
+      const item = clipState.data?.queue.find((entry) => entry.fileName === fileName);
+      const url = item?.clipUrl && /clipcreators\.naver\.com/.test(item.clipUrl) ? item.clipUrl : clipState.data?.config?.uploadUrl;
+      clipAction(api.openUrl(url || "https://clipcreators.naver.com/web/dashboard"));
+    }
+    if (action === "done") clipAction(api.updateItem(fileName, { status: "published" }), `등록 완료로 표시했습니다: ${fileName}`);
+  });
+  $("#clipQueue").addEventListener("input", (event) => {
+    if (event.target.dataset?.field !== "description") return;
+    const counter = event.target.closest(".clip-card")?.querySelector(".clip-count");
+    if (counter) counter.textContent = `${event.target.value.length.toLocaleString()}/3,000`;
+  });
+  api.onUpdate((data) => renderClipState(data));
+  api.onLog((payload) => addClipLog(payload));
+  refreshClipState().catch(() => {});
+}
+
+setupClipStudio();

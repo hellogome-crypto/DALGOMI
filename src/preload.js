@@ -16,6 +16,19 @@ contextBridge.exposeInMainWorld("blogAuto", {
   openRuntimeFolder: () => ipcRenderer.invoke("runtime:open"),
   openFile: (filePath) => ipcRenderer.invoke("file:open", filePath),
   showFileInFolder: (filePath) => ipcRenderer.invoke("file:showInFolder", filePath),
+  clip: {
+    getState: () => ipcRenderer.invoke("clip:getState"),
+    saveSettings: (patch) => ipcRenderer.invoke("clip:saveSettings", patch),
+    chooseFolder: () => ipcRenderer.invoke("clip:chooseFolder"),
+    updateItem: (fileName, patch) => ipcRenderer.invoke("clip:updateItem", fileName, patch),
+    resetQueue: () => ipcRenderer.invoke("clip:resetQueue"),
+    generateCaption: (fileName) => ipcRenderer.invoke("clip:generateCaption", fileName),
+    runNow: (fileNames) => ipcRenderer.invoke("clip:runNow", fileNames),
+    openUrl: (url) => ipcRenderer.invoke("clip:openUrl", url),
+    openVideo: (fileName) => ipcRenderer.invoke("clip:openVideo", fileName),
+    onUpdate: (handler) => ipcRenderer.on("clip:update", (_event, payload) => handler(payload)),
+    onLog: (handler) => ipcRenderer.on("clip:log", (_event, payload) => handler(payload))
+  },
   onLog: (handler) => {
     ipcRenderer.on("job:log", (_event, payload) => handler(payload));
   },

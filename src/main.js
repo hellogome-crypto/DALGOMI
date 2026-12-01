@@ -19,9 +19,13 @@ const {
   updateAccountSession,
   getAccountProfileDir
 } = require("./lib/accountStore");
+const { readClipState, runClipDrafts, generateClipCaption, resolveClipAccount } = require("./lib/clipRunner");
+const { updateClipItem, writeClipLedger, readClipLedger, shouldRunClipNow, normalizeHashtags } = require("./lib/clipQueue");
 
 let mainWindow;
 let activeJob = null;
+let activeClipRun = null;
+let clipSchedulerTimer = null;
 const activeNaverSessions = new Map();
 const activeTistorySessions = new Map();
 
@@ -903,6 +907,9 @@ async function verifyTistorySessionBeforeGeneration({ runtimeRoot, form, setting
 async function startTistoryTestPublish(form = {}) {
   if (activeJob) {
     throw new Error("이미 실행 중인 작업이 있습니다.");
+  }
+  if (activeClipRun) {
+    throw new Error("클립 임시저장이 끝난 뒤에 블로그 작업을 시작할 수 있습니다.");
   }
 
   const runtimeRoot = getRuntimeRoot();
@@ -1915,11 +1922,154 @@ async function startJob(form) {
   }
 }
 
+function emitClipState() {
+  try {
+    const runtimeRoot = getRuntimeRoot();
+    emit("clip:update", { ...readClipState(runtimeRoot, readSettings(runtimeRoot)), running: Boolean(activeClipRun) });
+  } catch (error) {
+    safeLog("clip", error.message, "error");
+  }
+}
+
+function clipLog(message, level = "info") {
+  safeLog("clip", `[클립] ${message}`, level);
+  emit("clip:log", { level, message: String(message || ""), at: new Date().toISOString() });
+}
+
+async function startClipRun({ fileNames = null, trigger = "manual" } = {}) {
+  if (activeClipRun) throw new Error("클립 임시저장이 이미 진행 중입니다.");
+  if (activeJob) throw new Error("블로그 작업이 끝난 뒤에 클립 임시저장을 실행할 수 있습니다.");
+  const runtimeRoot = getRuntimeRoot();
+  const settings = readSettings(runtimeRoot);
+  const account = resolveClipAccount(runtimeRoot, settings);
+  const open = reusableNaverSession(sessionKeyFor(account, getAccountProfileDir(runtimeRoot, account)));
+  activeClipRun = runClipDrafts({
+    runtimeRoot,
+    settings,
+    fileNames,
+    trigger,
+    preparedContext: open?.context || null,
+    log: clipLog,
+    onUpdate: emitClipState
+  });
+  emitClipState();
+  try {
+    const result = await activeClipRun;
+    clipLog(`임시저장 완료 ${result.drafted.length}개, 실패 ${result.failed.length}개. 최종 「등록」은 '클립에서 열기 · 등록'에서 직접 눌러 주세요.`, result.failed.length ? "warn" : "success");
+    return result;
+  } finally {
+    activeClipRun = null;
+    emitClipState();
+  }
+}
+
+function startClipScheduler() {
+  if (clipSchedulerTimer) clearInterval(clipSchedulerTimer);
+  const tick = () => {
+    try {
+      if (activeClipRun || activeJob) return;
+      const runtimeRoot = getRuntimeRoot();
+      const settings = readSettings(runtimeRoot);
+      if (settings.clipScheduleEnabled !== true || !settings.clipFolderPath) return;
+      if (!shouldRunClipNow(new Date(), settings.clipScheduleTime, readClipLedger(runtimeRoot).lastRunDate)) return;
+      clipLog(`예약 시간(${settings.clipScheduleTime}) 도달: 오늘 배정된 클립을 임시저장합니다.`);
+      startClipRun({ trigger: "schedule" }).catch((error) => clipLog(error.message, "error"));
+    } catch (error) {
+      safeLog("clip", error.message, "error");
+    }
+  };
+  clipSchedulerTimer = setInterval(tick, 30 * 1000);
+  setTimeout(tick, 5000);
+}
+
+function registerClipHandlers() {
+  ipcMain.handle("clip:getState", () => {
+    const runtimeRoot = getRuntimeRoot();
+    return { ...readClipState(runtimeRoot, readSettings(runtimeRoot)), running: Boolean(activeClipRun) };
+  });
+  ipcMain.handle("clip:saveSettings", (_event, patch = {}) => {
+    const runtimeRoot = getRuntimeRoot();
+    const allowed = ["clipFolderPath", "clipDriveFolderUrl", "clipUploadUrl", "clipScheduleEnabled", "clipScheduleTime",
+      "clipStartDate", "clipDailyCount", "clipAccountId", "clipGlobalInstruction", "clipPublishTimes",
+      "clipDefaultLocation", "clipDefaultCategory", "clipDefaultSubCategory"];
+    writeSettings(runtimeRoot, Object.fromEntries(Object.entries(patch).filter(([key]) => allowed.includes(key))));
+    emitClipState();
+    return readClipState(runtimeRoot, readSettings(runtimeRoot));
+  });
+  ipcMain.handle("clip:chooseFolder", async () => {
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: "구글 드라이브 클립 폴더 선택",
+      properties: ["openDirectory"]
+    });
+    if (result.canceled || !result.filePaths?.[0]) return null;
+    writeSettings(getRuntimeRoot(), { clipFolderPath: result.filePaths[0] });
+    emitClipState();
+    return result.filePaths[0];
+  });
+  ipcMain.handle("clip:updateItem", (_event, fileName, patch = {}) => {
+    const runtimeRoot = getRuntimeRoot();
+    const next = {};
+    if (typeof patch.caption === "string") next.caption = patch.caption;
+    if (patch.hashtags !== undefined) next.hashtags = normalizeHashtags(patch.hashtags);
+    if (typeof patch.instruction === "string") next.instruction = patch.instruction;
+    if (typeof patch.plannedDate === "string") next.plannedDate = patch.plannedDate;
+    if (typeof patch.publishTime === "string") next.publishTime = patch.publishTime;
+    for (const key of ["location", "category", "subCategory"]) {
+      if (typeof patch[key] === "string") next[key] = patch[key].trim();
+    }
+    if (typeof patch.sponsored === "boolean") next.sponsored = patch.sponsored;
+    if (["pending", "skipped", "drafted", "published"].includes(patch.status)) next.status = patch.status;
+    if (next.status === "pending") next.error = "";
+    if (next.status === "published") next.publishedAt = new Date().toISOString();
+    updateClipItem(runtimeRoot, fileName, next);
+    emitClipState();
+    return true;
+  });
+  ipcMain.handle("clip:resetQueue", () => {
+    if (activeClipRun) throw new Error("클립 임시저장 중에는 초기화할 수 없습니다.");
+    writeClipLedger(getRuntimeRoot(), { lastRunDate: "", items: {} });
+    clipLog("클립 대기열을 초기화했습니다. 드라이브 폴더 영상으로 새 일정을 배정합니다.");
+    emitClipState();
+    return true;
+  });
+  ipcMain.handle("clip:generateCaption", async (_event, fileName) => {
+    const runtimeRoot = getRuntimeRoot();
+    const settings = readSettings(runtimeRoot);
+    const item = readClipState(runtimeRoot, settings).queue.find((entry) => entry.fileName === fileName);
+    if (!item) throw new Error("클립을 찾을 수 없습니다.");
+    clipLog(`캡션 생성 중: ${fileName}`);
+    const result = await generateClipCaption({ runtimeRoot, settings, item, log: clipLog });
+    updateClipItem(runtimeRoot, fileName, { ...result, status: item.status === "drafted" ? "drafted" : "captioned" });
+    emitClipState();
+    return result;
+  });
+  ipcMain.handle("clip:runNow", (_event, fileNames = null) => startClipRun({
+    fileNames: Array.isArray(fileNames) && fileNames.length ? fileNames : null,
+    trigger: "manual"
+  }));
+  ipcMain.handle("clip:openUrl", (_event, url) => {
+    const target = String(url || "");
+    if (!/^https:\/\/([a-z0-9-]+\.)*(naver\.com|google\.com)\//i.test(target)) {
+      throw new Error("네이버 클립 또는 구글 드라이브 주소만 열 수 있습니다.");
+    }
+    return shell.openExternal(target);
+  });
+  ipcMain.handle("clip:openVideo", (_event, fileName) => {
+    const settings = readSettings(getRuntimeRoot());
+    const folder = path.resolve(String(settings.clipFolderPath || ""));
+    const resolved = path.resolve(folder, path.basename(String(fileName || "")));
+    if (!settings.clipFolderPath || !resolved.startsWith(folder)) throw new Error("클립 폴더 밖의 파일은 열 수 없습니다.");
+    return shell.openPath(resolved);
+  });
+}
+
 app.whenReady().then(() => {
   ensureRuntimeFiles(getRuntimeRoot());
   ensureSettingsFile(getRuntimeRoot());
   ensureAccountStoreFile(getRuntimeRoot(), readSettings(getRuntimeRoot()));
   createWindow();
+  registerClipHandlers();
+  startClipScheduler();
 
   ipcMain.handle("app:getInitialData", () => {
     const runtimeRoot = getRuntimeRoot();

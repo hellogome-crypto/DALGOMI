@@ -53,7 +53,20 @@ const DEFAULT_SETTINGS = {
     image: "medium"
   },
   codexRateLimits: null,
-  agentHarnessMode: "lean"
+  agentHarnessMode: "lean",
+  clipFolderPath: "",
+  clipDriveFolderUrl: "",
+  clipUploadUrl: "https://clipcreators.naver.com/web/dashboard",
+  clipScheduleEnabled: true,
+  clipScheduleTime: "22:00",
+  clipStartDate: "2026-12-02",
+  clipDailyCount: 2,
+  clipAccountId: "",
+  clipPublishTimes: "12:00,21:00",
+  clipDefaultLocation: "프리다이빙 달고미",
+  clipDefaultCategory: "여행",
+  clipDefaultSubCategory: "해외여행",
+  clipGlobalInstruction: ""
 };
 
 function getSettingsPath(runtimeRoot) {
